@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CloudGuard Lab — Анализ рисков облачных хранилищ</title>
+    <style>
+        :root {
+            --bg-main: #090d16;
+            --bg-card: #111827;
+            --bg-input: #060911;
+            --border-color: #1f2937;
+            --accent-cyan: #06b6d4;
+            --accent-blue: #3b82f6;
+            --accent-green: #10b981;
+            --accent-yellow: #f59e0b;
+            --accent-red: #ef4444;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --font-mono: 'Consolas', 'Courier New', monospace;
+            --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            line-height: 1.6;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 85%, rgba(59, 130, 246, 0.08) 0%, transparent 40%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1140px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            border-bottom: 1px solid var(--border-color);
+            padding: 30px 0;
+            margin-bottom: 30px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .logo-area h1 {
+            font-size: 1.9rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo-area p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-top: 4px;
+        }
+
+        .badge {
+            background: rgba(6, 182, 212, 0.12);
+            border: 1px solid rgba(6, 182, 212, 0.4);
+            color: var(--accent-cyan);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-family: var(--font-mono);
+        }
+
+        .nav-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+
+        .tab-btn {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            padding: 12px 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tab-btn:hover {
+            border-color: var(--accent-cyan);
+            color: var(--text-main);
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(59, 130, 246, 0.2));
+            border-color: var(--accent-cyan);
+            color: #fff;
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.15);
+        }
+
+        .module-section {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .module-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 25px;
+            margin-bottom: 24px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+
+        .card h2 {
+            font-size: 1.35rem;
+            margin-bottom: 8px;
+            color: #fff;
+        }
+
+        .card-desc {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-bottom: 20px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-blue));
+            color: #000;
+            font-weight: 700;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(6, 182, 212, 0.4);
+        }
+
+        .btn-small {
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.82rem;
+            cursor: pointer;
+            font-family: var(--font-mono);
+            transition: 0.2s;
+        }
+
+        .btn-small:hover {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+
+        .preset-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .input-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        input[type="text"], input[type="password"] {
+            flex: 1;
+            min-width: 240px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            color: #fff;
+            padding: 14px 16px;
+            border-radius: 8px;
+            font-family: var(--font-mono);
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus, input[type="password"]:focus {
+            border-color: var(--accent-cyan);
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .metric-box {
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 16px;
+        }
+
+        .metric-title {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+
+        .metric-value {
+            font-family: var(--font-mono);
+            font-size: 1.05rem;
+            font-weight: 700;
+            word-break: break-all;
+        }
+
+        .metric-note {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-top: 8px;
+        }
+
+        .status-ok { color: var(--accent-green); }
+        .status-warn { color: var(--accent-yellow); }
+        .status-danger { color: var(--accent-red); }
+
+        .result-banner {
+            margin-top: 20px;
+            padding: 18px;
+            border-radius: 10px;
+            border-left: 4px solid var(--accent-cyan);
+            background: var(--bg-input);
+            display: none;
+        }
+
+        .result-banner.show { display: block; }
+        .result-banner.safe { border-left-color: var(--accent-green); }
+        .result-banner.warning { border-left-color: var(--accent-yellow); }
+        .result-banner.danger { border-left-color: var(--accent-red); }
+
+        .check-list-items {
+            list-style: none;
+            margin-top: 12px;
+        }
+
+        .check-list-items li {
+            padding: 8px 0;
+            font-size: 0.92rem;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .meter-bar-bg {
+            width: 100%;
+            height: 10px;
+            background: var(--bg-input);
+            border-radius: 6px;
+            overflow: hidden;
+            margin: 15px 0;
+            border: 1px solid var(--border-color);
+        }
+
+        .meter-bar-fill {
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease, background-color 0.3s ease;
+        }
+
+        .sim-box {
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .sim-box h3 {
+            margin-bottom: 10px;
+            font-size: 1.08rem;
+            color: #fff;
+        }
+
+        .fake-browser-bar {
+            background: #1f2937;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 12px 0;
+            border: 1px solid #374151;
+        }
+
+        .sim-actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+
+        .btn-choice {
+            padding: 10px 18px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            color: #fff;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+
+        .btn-choice:hover {
+            border-color: var(--accent-cyan);
+        }
+
+        .sim-feedback {
+            margin-top: 14px;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 0.92rem;
+            display: none;
+        }
+
+        .risk-card {
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 18px;
+        }
+
+        .risk-card h3 {
+            color: var(--accent-cyan);
+            font-size: 1.05rem;
+            margin-bottom: 10px;
+        }
+
+        .risk-card p {
+            font-size: 0.92rem;
+            margin-bottom: 8px;
+        }
+
+        footer {
+            margin-top: 50px;
+            padding: 25px 0;
+            border-top: 1px solid var(--border-color);
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        footer strong {
+            color: var(--accent-cyan);
+            font-family: var(--font-mono);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div class="logo-area">
+            <h1>🛡️ CloudGuard Lab</h1>
+            <p>Интерактивный комплекс анализа рисков облачных хранилищ и безопасного веб-сёрфинга</p>
+        </div>
+        <div class="badge">ОПД • Информационная безопасность</div>
+    </header>
+
+    <div class="nav-tabs">
+        <button class="tab-btn active" onclick="switchTab('tab-scan', this)">1. Сканер среды браузера</button>
+        <button class="tab-btn" onclick="switchTab('tab-url', this)">2. Анализатор ссылок облака</button>
+        <button class="tab-btn" onclick="switchTab('tab-pass', this)">3. Аудит мастер-пароля</button>
+        <button class="tab-btn" onclick="switchTab('tab-sim', this)">4. Тренажёр антифишинга</button>
+        <button class="tab-btn" onclick="switchTab('tab-theory', this)">5. Матрица рисков и правил</button>
+    </div>
+
+    <!-- МОДУЛЬ 1 -->
+    <section id="tab-scan" class="module-section active">
+        <div class="card">
+            <h2>🔍 Диагностика безопасности текущей браузерной сессии</h2>
+            <p class="card-desc">Облачные диски (Яндекс Диск, Google Drive, Облако Mail.ru) работают через браузер. Если окружение скомпрометировано, злоумышленники могут перехватить токены сессии (Cookies) без ввода пароля. Нажмите кнопку для проверки текущего рабочего места.</p>
+            <button class="btn-primary" onclick="runBrowserScan()">▶ Запустить диагностику браузера</button>
+
+            <div class="grid-2" id="scan-results" style="display: none;">
+                <div class="metric-box">
+                    <div class="metric-title">Протокол и контекст (HTTPS)</div>
+                    <div class="metric-value" id="res-protocol">—</div>
+                    <div class="metric-note" id="note-protocol"></div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-title">Хранилище сессий (Cookies / Storage)</div>
+                    <div class="metric-value" id="res-cookies">—</div>
+                    <div class="metric-note" id="note-cookies"></div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-title">Цифровой отпечаток (User-Agent)</div>
+                    <div class="metric-value" id="res-ua" style="font-size: 0.85rem;">—</div>
+                    <div class="metric-note">Эти данные видит любой сайт (включая фишинговый) при переходе по ссылке.</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-title">Аппаратная среда и экран</div>
+                    <div class="metric-value" id="res-hw">—</div>
+                    <div class="metric-note">Используется системами антифрода облаков для выявления входа с чужого ПК.</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- МОДУЛЬ 2 -->
+    <section id="tab-url" class="module-section">
+        <div class="card">
+            <h2>🔗 Анализатор ссылок на облачные хранилища</h2>
+            <p class="card-desc">Вставьте ссылку на облачный диск из письма, мессенджера или браузера. Алгоритм проверит домен первого уровня, поддомены, тайпсквоттинг (подмену букв), протокол шифрования и параметры публичного доступа.</p>
+
+            <div class="preset-row">
+                <button class="btn-small" onclick="setTestUrl('https://disk.yandex.ru/d/k9x8LmPqR123')">Пример 1: Безопасная ссылка</button>
+                <button class="btn-small" onclick="setTestUrl('https://disk.yandex.ru.security-login.xyz/auth')">Пример 2: Подмена поддомена</button>
+                <button class="btn-small" onclick="setTestUrl('https://yandeks-disk-cloud.ru/bonus')">Пример 3: Тайпсквоттинг</button>
+                <button class="btn-small" onclick="setTestUrl('http://drive.google.com/file/d/1A2B3C')">Пример 4: Без HTTPS</button>
+            </div>
+
+            <div class="input-row">
+                <input type="text" id="url-input" placeholder="Вставьте URL (например: https://disk.yandex.ru/d/...)" onkeydown="if(event.key==='Enter') analyzeUrl()">
+                <button class="btn-primary" onclick="analyzeUrl()">Проверить URL</button>
+            </div>
+
+            <div class="result-banner" id="url-result">
+                <div id="url-verdict" style="font-size: 1.1rem; font-weight: 700;"></div>
+                <ul class="check-list-items" id="url-details"></ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- МОДУЛЬ 3 -->
+    <section id="tab-pass" class="module-section">
+        <div class="card">
+            <h2>🔐 Локальный анализатор стойкости пароля от облака</h2>
+            <p class="card-desc">Проверка выполняется полностью локально в оперативной памяти браузера — данные никуда не передаются. Введите тестовый пароль, чтобы вычислить его математическую энтропию и время взлома методом перебора (брутфорса).</p>
+
+            <div class="input-row">
+                <input type="text" id="pass-input" placeholder="Введите тестовый пароль для аудита..." oninput="auditPassword()">
+            </div>
+
+            <div class="meter-bar-bg">
+                <div class="meter-bar-fill" id="pass-meter"></div>
+            </div>
+
+            <div class="grid-2">
+                <div class="metric-box">
+                    <div class="metric-title">Энтропия пароля</div>
+                    <div class="metric-value" id="pass-entropy">0 бит</div>
+                    <div class="metric-note">Для облака с документами рекомендуется от 75–80 бит.</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-title">Время подбора (GPU-ферма)</div>
+                    <div class="metric-value" id="pass-crack-time">Мгновенно</div>
+                    <div class="metric-note">При скорости 100 млрд комбинаций/сек (утечка хеша).</div>
+                </div>
+            </div>
+
+            <div class="metric-box" style="margin-top: 16px;">
+                <div class="metric-title">Рекомендации анализатора</div>
+                <ul class="check-list-items" id="pass-tips">
+                    <li>Начните вводить пароль выше для анализа уязвимостей.</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- МОДУЛЬ 4 -->
+    <section id="tab-sim" class="module-section">
+        <div class="card">
+            <h2>🎯 Интерактивный тренажёр: Распознай атаку на облако</h2>
+            <p class="card-desc">Проанализируйте реальные сценарии при веб-сёрфинге и выберите безопасное действие. Счёт: <strong id="sim-score" style="color: var(--accent-cyan);">0 / 3</strong></p>
+
+            <div class="sim-box">
+                <h3>Сценарий 1: Письмо о переполнении хранилища</h3>
+                <p>Вам пришло письмо: <em>«Ваше Облако заполнено на 99%! Файлы будут удалены через 2 часа. Продлите место бесплатно»</em>. При наведении на кнопку виден адрес:</p>
+                <div class="fake-browser-bar">
+                    <span>🔒</span>
+                    <span style="color: var(--accent-red);">https://yandex-disk-bonus.ru/login</span>
+                </div>
+                <div class="sim-actions">
+                    <button class="btn-choice" onclick="checkSim(1, false, this)">Войти и забрать бесплатные гигабайты</button>
+                    <button class="btn-choice" onclick="checkSim(1, true, this)">Закрыть вкладку — это фишинговый домен</button>
+                </div>
+                <div class="sim-feedback" id="sim-fb-1"></div>
+            </div>
+
+            <div class="sim-box">
+                <h3>Сценарий 2: Скачивание реферата через бесплатное расширение</h3>
+                <p>Вы нашли готовый проект на стороннем сайте. При нажатии «Скачать с Google Диска» браузер просит установить расширение <em>«Cloud Fast Downloader»</em> с доступом <em>«Чтение и изменение данных на всех сайтах»</em>.</p>
+                <div class="sim-actions">
+                    <button class="btn-choice" onclick="checkSim(2, true, this)">Отказаться — это стилер для кражи Cookies сессий</button>
+                    <button class="btn-choice" onclick="checkSim(2, false, this)">Установить, скачать файл и сразу удалить</button>
+                </div>
+                <div class="sim-feedback" id="sim-fb-2"></div>
+            </div>
+
+            <div class="sim-box">
+                <h3>Сценарий 3: Публичная ссылка на сканы документов</h3>
+                <p>Вам нужно отправить скан паспорта или студенческого билета через облако. Как безопаснее всего настроить доступ?</p>
+                <div class="sim-actions">
+                    <button class="btn-choice" onclick="checkSim(3, false, this)">Включить «Доступ по ссылке» и скинуть в мессенджер</button>
+                    <button class="btn-choice" onclick="checkSim(3, true, this)">Установить пароль на ссылку, срок жизни 24 часа и запрет скачивания</button>
+                </div>
+                <div class="sim-feedback" id="sim-fb-3"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- МОДУЛЬ 5 -->
+    <section id="tab-theory" class="module-section">
+        <div class="card">
+            <h2>📚 Классификация рисков облачных хранилищ при веб-сёрфинге</h2>
+            <p class="card-desc">Ключевые угрозы, выявленные в ходе исследования, и технические меры противодействия.</p>
+
+            <div class="grid-2">
+                <div class="risk-card">
+                    <h3>1. Фишинг и подмена страниц OAuth</h3>
+                    <p><strong>Суть риска:</strong> Создание копий страниц входа Яндекс ID / Google или поддельных окон «Войти через облако» на сторонних сайтах.</p>
+                    <p><strong>Защита:</strong> Проверка домена второго уровня, использование аппаратной или TOTP 2FA (которая не сработает на фейковом домене).</p>
+                </div>
+
+                <div class="risk-card">
+                    <h3>2. Перехват сессий (Session Hijacking)</h3>
+                    <p><strong>Суть риска:</strong> Вредоносные расширения браузера и стилеры воруют файлы Cookies, получая доступ к облаку в обход пароля и 2FA.</p>
+                    <p><strong>Защита:</strong> Минимизация расширений, регулярный аудит активных сессий в настройках аккаунта, выход из аккаунта на чужих ПК.</p>
+                </div>
+
+                <div class="risk-card">
+                    <h3>3. Компрометация публичных ссылок</h3>
+                    <p><strong>Суть риска:</strong> Файлы с «доступом по ссылке» могут утечь через историю браузера, логи прокси или индексацию.</p>
+                    <p><strong>Защита:</strong> Не хранить незашифрованные сканы документов в облаке; использовать архивы с паролем (AES-256) и ограничение времени жизни ссылок.</p>
+                </div>
+
+                <div class="risk-card">
+                    <h3>4. Атаки MITM в публичных Wi-Fi сетях</h3>
+                    <p><strong>Суть риска:</strong> Подмена DNS или SSL-стриппинг при подключении к открытым точкам доступа в кафе и транспорте.</p>
+                    <p><strong>Защита:</strong> Контроль наличия HTTPS (HSTS), отключение автоподключения к открытым Wi-Fi сетям, использование мобильного интернета для работы с файлами.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        Проект по ОПД выполнил: <strong>Дмитрий И-26-2 (Mizusu_Kirimine)</strong> • 2026 г.
+    </footer>
+</div>
+
+<script>
+    function switchTab(tabId, btn) {
+        document.querySelectorAll('.module-section').forEach(sec => sec.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        btn.classList.add('active');
+    }
+
+    function runBrowserScan() {
+        const resBlock = document.getElementById('scan-results');
+        resBlock.style.display = 'grid';
+
+        const proto = window.location.protocol;
+        const elProto = document.getElementById('res-protocol');
+        const noteProto = document.getElementById('note-protocol');
+
+        if (proto === 'https:') {
+            elProto.textContent = 'HTTPS (Защищено TLS)';
+            elProto.className = 'metric-value status-ok';
+            noteProto.textContent = 'Трафик шифруется. Перехват токенов облака в локальной сети затруднён.';
+        } else if (proto === 'file:') {
+            elProto.textContent = 'LOCAL FILE (Автономный режим)';
+            elProto.className = 'metric-value status-warn';
+            noteProto.textContent = 'Файл запущен локально. В реальном интернете всегда проверяйте наличие HTTPS.';
+        } else {
+            elProto.textContent = 'HTTP (ОПАСНО! Без шифрования)';
+            elProto.className = 'metric-value status-danger';
+            noteProto.textContent = 'Критическая уязвимость! Любой в вашей Wi-Fi сети видит передаваемые данные.';
+        }
+
+        const cookiesOn = navigator.cookieEnabled;
+        const elCookies = document.getElementById('res-cookies');
+        const noteCookies = document.getElementById('note-cookies');
+        if (cookiesOn) {
+            elCookies.textContent = 'Cookies активны (Сессии сохраняются)';
+            elCookies.className = 'metric-value status-warn';
+            noteCookies.textContent = 'Внимание: на чужом компьютере используйте режим «Инкогнито», чтобы не оставить сессию облака.';
+        } else {
+            elCookies.textContent = 'Cookies заблокированы';
+            elCookies.className = 'metric-value status-ok';
+            noteCookies.textContent = 'Авторизация в облаках не сохраняется после закрытия вкладки.';
+        }
+
+        document.getElementById('res-ua').textContent = navigator.userAgent;
+
+        const cores = navigator.hardwareConcurrency || 'Неизвестно';
+        const screenRes = `${window.screen.width}x${window.screen.height}`;
+        document.getElementById('res-hw').textContent = `Ядер CPU: ${cores} | Экран: ${screenRes}`;
+    }
+
+    function setTestUrl(url) {
+        document.getElementById('url-input').value = url;
+        analyzeUrl();
+    }
+
+    function analyzeUrl() {
+        const rawInput = document.getElementById('url-input').value.trim();
+        const banner = document.getElementById('url-result');
+        const verdict = document.getElementById('url-verdict');
+        const details = document.getElementById('url-details');
+
+        if (!rawInput) return;
+
+        details.innerHTML = '';
+        banner.className = 'result-banner show';
+
+        let parsed;
+        try {
+            parsed = new URL(rawInput.startsWith('http') ? rawInput : 'http://' + rawInput);
+        } catch (e) {
+            banner.classList.add('danger');
+            verdict.innerHTML = '❌ Некорректный формат ссылки';
+            verdict.className = 'status-danger';
+            details.innerHTML = '<li>Строка не является валидным веб-адресом URL.</li>';
+            return;
+        }
+
+        const host = parsed.hostname.toLowerCase();
+        const trustedDomains = [
+            'disk.yandex.ru', 'yadi.sk', 'yandex.ru',
+            'drive.google.com', 'docs.google.com', 'google.com',
+            'cloud.mail.ru', 'dropbox.com', 'onedrive.live.com'
+        ];
+
+        let riskScore = 0;
+        const logs = [];
+
+        if (parsed.protocol !== 'https:') {
+            riskScore += 2;
+            logs.push('⚠️ <strong>Отсутствует HTTPS:</strong> соединение не зашифровано, возможен перехват трафика.');
+        } else {
+            logs.push('✅ <strong>Протокол HTTPS:</strong> используется шифрование канала.');
+        }
+
+        const isExactTrusted = trustedDomains.some(d => host === d || host.endsWith('.' + d));
+        const looksLikeBrand = /(yandex|yandeks|google|g00gle|mail|dropbox|onedrive|cloud|disk)/i.test(host);
+
+        if (isExactTrusted) {
+            logs.push(`✅ <strong class="status-ok">Официальный домен (${host}):</strong> принадлежит легитимному облачному провайдеру.`);
+        } else if (looksLikeBrand) {
+            riskScore += 3;
+            logs.push(`🚨 <strong class="status-danger">ОБНАРУЖЕН ФИШИНГ / ПОДМЕНА ДОМЕНА (${host}):</strong> имя известного сервиса используется как поддомен или с опечаткой (тайпсквоттинг) на чужом сайте!`);
+        } else {
+            riskScore += 1;
+            logs.push(`⚠️ <strong class="status-warn">Неизвестный домен (${host}):</strong> не входит в белый список популярных облачных хранилищ. Проверьте источник ссылки.`);
+        }
+
+        if (/(login|auth|signin|bonus|verify|security|password)/i.test(parsed.pathname + parsed.search) && !isExactTrusted) {
+            riskScore += 2;
+            logs.push('🚨 <strong>Подозрительный путь запроса:</strong> ссылка пытается имитировать форму авторизации или проверки безопасности.');
+        }
+
+        if (isExactTrusted && (parsed.pathname.includes('/d/') || parsed.pathname.includes('/i/') || parsed.pathname.includes('/public/'))) {
+            logs.push('ℹ️ <strong>Режим публичного доступа:</strong> любой, у кого есть эта ссылка, может просматривать файл без входа в аккаунт.');
+        }
+
+        if (riskScore >= 3) {
+            banner.classList.add('danger');
+            verdict.innerHTML = '🚨 ВЫСОКИЙ РИСК! Переход по ссылке опасен';
+            verdict.className = 'status-danger';
+        } else if (riskScore >= 1) {
+            banner.classList.add('warning');
+            verdict.innerHTML = '⚠️ СРЕДНИЙ РИСК! Требуется внимательность';
+            verdict.className = 'status-warn';
+        } else {
+            banner.classList.add('safe');
+            verdict.innerHTML = '✅ ССЫЛКА БЕЗОПАСНА (Официальный ресурс)';
+            verdict.className = 'status-ok';
+        }
+
+        logs.forEach(item => {
+            const li = document.createElement('li');
+            li.innerHTML = item;
+            details.appendChild(li);
+        });
+    }
+
+    function auditPassword() {
+        const pwd = document.getElementById('pass-input').value;
+        const meter = document.getElementById('pass-meter');
+        const entEl = document.getElementById('pass-entropy');
+        const timeEl = document.getElementById('pass-crack-time');
+        const tipsEl = document.getElementById('pass-tips');
+
+        if (!pwd) {
+            meter.style.width = '0%';
+            entEl.textContent = '0 бит';
+            timeEl.textContent = 'Мгновенно';
+            timeEl.className = 'metric-value';
+            tipsEl.innerHTML = '<li>Начните вводить пароль выше для анализа уязвимостей.</li>';
+            return;
+        }
+
+        let charset = 0;
+        if (/[a-z]/.test(pwd)) charset += 26;
+        if (/[A-Z]/.test(pwd)) charset += 26;
+        if (/[0-9]/.test(pwd)) charset += 10;
+        if (/[^a-zA-Z0-9а-яА-Я]/.test(pwd)) charset += 32;
+        if (/[а-яА-Я]/.test(pwd)) charset += 66;
+
+        const entropy = Math.round(pwd.length * Math.log2(charset || 1));
+        entEl.textContent = `${entropy} бит`;
+
+        const combinations = Math.pow(charset || 1, pwd.length);
+        const seconds = combinations / 1e11;
+
+        let timeText = '';
+        if (seconds < 1) timeText = 'Меньше 1 секунды';
+        else if (seconds < 60) timeText = `${Math.round(seconds)} сек.`;
+        else if (seconds < 3600) timeText = `${Math.round(seconds / 60)} мин.`;
+        else if (seconds < 86400) timeText = `${Math.round(seconds / 3600)} час.`;
+        else if (seconds < 31536000) timeText = `${Math.round(seconds / 86400)} дн.`;
+        else if (seconds < 31536000 * 1000) timeText = `${Math.round(seconds / 31536000)} лет`;
+        else timeText = 'Тысячи и миллионы лет';
+
+        timeEl.textContent = timeText;
+
+        const tips = [];
+        if (pwd.length < 12) tips.push('❌ Слишком короткий: сделайте минимум 12–14 символов.');
+        if (!/[A-Z]/.test(pwd) || !/[a-z]/.test(pwd)) tips.push('⚠️ Добавьте буквы в разном регистре (ЗАГЛАВНЫЕ и строчные).');
+        if (!/[0-9]/.test(pwd)) tips.push('⚠️ Добавьте цифры для увеличения пространства перебора.');
+        if (!/[^a-zA-Z0-9а-яА-Я]/.test(pwd)) tips.push('⚠️ Добавьте спецсимволы (!@#$%^&*).');
+        if (/(123|qwerty|password|admin|2025|2026)/i.test(pwd)) tips.push('🚨 Обнаружен популярный словарный шаблон! Такой пароль взламывается по словарю за доли секунды.');
+
+        if (tips.length === 0) {
+            tips.push('✅ Отличная стойкость! Обязательно включите двухфакторную аутентификацию (2FA) в настройках облака.');
+        }
+
+        tipsEl.innerHTML = tips.map(t => `<li>${t}</li>`).join('');
+
+        const percent = Math.min(100, Math.round((entropy / 90) * 100));
+        meter.style.width = `${percent}%`;
+        if (entropy < 45) {
+            meter.style.backgroundColor = 'var(--accent-red)';
+            timeEl.className = 'metric-value status-danger';
+        } else if (entropy < 75) {
+            meter.style.backgroundColor = 'var(--accent-yellow)';
+            timeEl.className = 'metric-value status-warn';
+        } else {
+            meter.style.backgroundColor = 'var(--accent-green)';
+            timeEl.className = 'metric-value status-ok';
+        }
+    }
+
+    const solvedSims = new Set();
+    let score = 0;
+
+    function checkSim(id, isCorrect, btn) {
+        const fb = document.getElementById(`sim-fb-${id}`);
+        fb.style.display = 'block';
+
+        const explanations = {
+            1: 'Домен yandex-disk-bonus.ru не имеет отношения к официальному yandex.ru. Это классическая фишинговая ловушка на чувство срочности.',
+            2: 'Расширения с правами на «все сайты» могут считывать ваши авторизованные сессии (Cookies) и передавать доступ к облаку злоумышленникам.',
+            3: 'Обычная публичная ссылка доступна любому, кто её перехватит. Защита паролем и автоудаление через 24 часа минимизируют риск утечки документов.'
+        };
+
+        if (isCorrect) {
+            fb.style.background = 'rgba(16, 185, 129, 0.15)';
+            fb.style.borderLeft = '4px solid var(--accent-green)';
+            fb.innerHTML = `✅ <strong>Верно!</strong> ${explanations[id]}`;
+            if (!solvedSims.has(id)) {
+                solvedSims.add(id);
+                score++;
+                document.getElementById('sim-score').textContent = `${score} / 3`;
+            }
+        } else {
+            fb.style.background = 'rgba(239, 68, 68, 0.15)';
+            fb.style.borderLeft = '4px solid var(--accent-red)';
+            fb.innerHTML = `❌ <strong>Ошибка!</strong> ${explanations[id]}`;
+        }
+    }
+</script>
+
+</body>
+</html>
